@@ -229,6 +229,11 @@ async def _pg_init_db() -> None:
 async def _pg_insert(record: dict[str, Any]) -> None:
     pool = await _pg_pool()
     async with pool.acquire() as conn:
+        # Parse ISO string to datetime for asyncpg
+        created_at = record["created_at"]
+        if isinstance(created_at, str):
+            created_at = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+        
         await conn.execute(
             """
             INSERT INTO classifications (
@@ -245,7 +250,7 @@ async def _pg_insert(record: dict[str, Any]) -> None:
             record["model_mode"],
             record.get("model_version"),
             record.get("latency_ms"),
-            record["created_at"],
+            created_at,
         )
 
 
