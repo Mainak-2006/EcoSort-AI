@@ -17,3 +17,6 @@
   to = "/index.html"
   status = 200
   force = true
+
+  # NOTE: The /* redirect must come after /api/* redirects;
+  # Netlify processes rules top-to-bottom, first match wins.
