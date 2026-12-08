@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:all": "npm ci && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
