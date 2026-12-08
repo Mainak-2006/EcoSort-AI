@@ -11,3 +11,8 @@ scikit-learn==1.9.1
 matplotlib==3.11.2
 seaborn==0.13.2
 huggingface-hub==2.6.0
+
+# Production: PostgreSQL async driver + S3/R2 client
+asyncpg==0.30.0
+boto3==1.35.0
+python-dotenv==1.0.1

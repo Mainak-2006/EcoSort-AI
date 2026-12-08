@@ -1,6 +1,7 @@
 # Multi-stage Dockerfile for EcoSort AI
 # Builds frontend, installs backend deps, copies model + samples
 # Result: single image (~2.5 GB) with zero external calls at runtime
+# Optimized for Fly.io (port 8080, single worker, health check on /api/health)
 
 # ============================================================
 # STAGE 1: Frontend build
@@ -47,14 +48,14 @@ COPY --from=python-deps /usr/local/bin /usr/local/bin
 COPY backend/ ./backend/
 COPY ml/ ./ml/
 
-# Copy built frontend to be served by FastAPI (or nginx in front)
+# Copy built frontend to be served by FastAPI
 COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 
 # Ensure uploads, samples, database dirs exist with correct perms
 RUN mkdir -p /app/backend/uploads /app/backend/samples /app/backend/database \
     && chown -R appuser:appuser /app
 
-# Environment defaults (overridable at runtime)
+# Environment defaults (overridable at runtime via Fly secrets)
 ENV ECOSORT_MODEL_DIR=/app/ml/saved_model \
     ECOSORT_UPLOAD_DIR=/app/backend/uploads \
     ECOSORT_SAMPLE_DIR=/app/backend/samples \
@@ -64,12 +65,14 @@ ENV ECOSORT_MODEL_DIR=/app/ml/saved_model \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 
-# Health check endpoint
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD curl -f http://localhost:8000/api/health || exit 1
+# Fly.io expects the app to listen on port 8080
+EXPOSE 8080
 
-EXPOSE 8000
+# Health check for Fly.io (uses /api/health)
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
+    CMD curl -f http://localhost:8080/api/health || exit 1
+
 USER appuser
 
-# Start FastAPI (serves API + static frontend + samples + uploads)
-CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+# Start FastAPI on port 8080 (Fly.io default), single worker (Fly handles scaling)
+CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]

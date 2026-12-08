@@ -1,4 +1,4 @@
-"""POST /api/classify — validate an upload, store it, classify it, save history."""
+"""POST /api/classify — validate an upload, store it (local or R2), classify it, save history."""
 
 from __future__ import annotations
 
@@ -17,6 +17,14 @@ from backend.config import (
     MAX_UPLOAD_BYTES,
     MAX_UPLOAD_MB,
     UPLOAD_DIR,
+    USE_OBJECT_STORAGE,
+    OBJECT_STORAGE_ENDPOINT,
+    OBJECT_STORAGE_ACCESS_KEY,
+    OBJECT_STORAGE_SECRET_KEY,
+    OBJECT_STORAGE_BUCKET,
+    OBJECT_STORAGE_REGION,
+    get_upload_url,
+    get_sample_url,
 )
 from backend.database import db
 from backend.models.schemas import (
@@ -32,6 +40,23 @@ from ml.preprocess import encode_jpeg_data_url, save_jpeg
 router = APIRouter(prefix="/api", tags=["classification"])
 
 CHUNK_SIZE = 64 * 1024
+
+# Lazy-load boto3 only when object storage is enabled
+_s3_client = None
+
+
+def _get_s3_client():
+    global _s3_client
+    if _s3_client is None and USE_OBJECT_STORAGE:
+        import boto3
+        _s3_client = boto3.client(
+            "s3",
+            endpoint_url=OBJECT_STORAGE_ENDPOINT,
+            aws_access_key_id=OBJECT_STORAGE_ACCESS_KEY,
+            aws_secret_access_key=OBJECT_STORAGE_SECRET_KEY,
+            region_name=OBJECT_STORAGE_REGION,
+        )
+    return _s3_client
 
 
 async def _read_limited(upload: UploadFile) -> bytes:
@@ -85,6 +110,42 @@ def _guide(category: str) -> DisposalGuide:
     return DisposalGuide(**get_recommendation(category))
 
 
+async def _store_image(data: bytes, stored_name: str, persist: bool) -> tuple[str, Optional[Path]]:
+    """Store image locally or in R2. Returns (public_url, local_path_if_any)."""
+    local_path: Optional[Path] = None
+
+    if not persist:
+        return encode_jpeg_data_url(data), None
+
+    if USE_OBJECT_STORAGE:
+        client = _get_s3_client()
+        try:
+            client.put_object(
+                Bucket=OBJECT_STORAGE_BUCKET,
+                Key=stored_name,
+                Body=data,
+                ContentType="image/jpeg",
+            )
+            return get_upload_url(stored_name), None
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to store image in object storage.",
+            ) from exc
+    else:
+        # Local filesystem
+        destination = UPLOAD_DIR / stored_name
+        try:
+            save_jpeg(data, destination)
+            return get_upload_url(stored_name), destination
+        except Exception as exc:  # noqa: BLE001
+            destination.unlink(missing_ok=True)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The image could not be processed. Try a different file.",
+            ) from exc
+
+
 @router.post("/classify", response_model=ClassificationResponse, status_code=status.HTTP_201_CREATED)
 async def classify_waste(
     request: Request,
@@ -104,25 +165,19 @@ async def classify_waste(
 
     record_id = uuid4().hex
     stored_name = f"{record_id}.jpg"
-    destination = UPLOAD_DIR / stored_name
 
-    try:
-        if persist:
-            save_jpeg(data, destination)
-            image_url = f"{IMAGE_URL_PREFIX}/{stored_name}"
-        else:
-            image_url = encode_jpeg_data_url(data)
-    except Exception as exc:  # noqa: BLE001
-        destination.unlink(missing_ok=True)
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="The image could not be processed. Try a different file.",
-        ) from exc
+    # Store image (local or R2)
+    image_url, local_path = await _store_image(data, stored_name, persist)
 
     try:
         prediction = service.predict(data)
     except Exception as exc:  # noqa: BLE001
-        destination.unlink(missing_ok=True)
+        # Clean up on classification failure
+        if local_path:
+            local_path.unlink(missing_ok=True)
+        elif USE_OBJECT_STORAGE:
+            client = _get_s3_client()
+            client.delete_object(Bucket=OBJECT_STORAGE_BUCKET, Key=stored_name)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Classification failed. Please try again.",

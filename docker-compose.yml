@@ -1,8 +1,18 @@
-# EcoSort AI — Docker Compose for production deployment
-# Usage: docker compose up -d --build
+# EcoSort AI — Docker Compose for local development and production-like testing
+#
+# Local dev (SQLite + local uploads):
+#   docker compose up -d --build
+#
+# Production-like (Postgres + R2):
+#   cp .env.production.example .env
+#   # Edit .env with your values
+#   docker compose --env-file .env up -d --build
+#
+# With nginx (TLS termination):
+#   docker compose --profile with-nginx --env-file .env up -d --build
 
 services:
-  # Main API + frontend (serves everything on port 8000)
+  # Main API + frontend (serves everything on port 8080 for Fly.io compatibility)
   api:
     build:
       context: .
@@ -10,15 +20,27 @@ services:
     container_name: ecosort-api
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "8080:8080"
     environment:
-      - ECOSORT_FRONTEND_ORIGINS=http://localhost:8000,http://127.0.0.1:8000
-      # Override any of these at deploy time:
-      # - ECOSORT_MODEL_DIR=/app/ml/saved_model
-      # - ECOSORT_UPLOAD_DIR=/app/backend/uploads
-      # - ECOSORT_SAMPLE_DIR=/app/backend/samples
-      # - ECOSORT_DB_PATH=/app/backend/database/ecosort.db
-      # - ECOSORT_MAX_UPLOAD_MB=8
+      # Database: SQLite (default) or Postgres via DATABASE_URL
+      - DATABASE_URL=${DATABASE_URL:-}
+      - DB_POOL_SIZE=${DB_POOL_SIZE:-5}
+      - DB_MAX_OVERFLOW=${DB_MAX_OVERFLOW:-10}
+
+      # R2/S3 Object Storage
+      - R2_ACCOUNT_ID=${R2_ACCOUNT_ID:-}
+      - R2_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID:-}
+      - R2_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY:-}
+      - R2_BUCKET=${R2_BUCKET:-}
+      - R2_PUBLIC_URL=${R2_PUBLIC_URL:-}
+
+      # Frontend CORS
+      - ECOSORT_FRONTEND_ORIGINS=${ECOSORT_FRONTEND_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+
+      # Model & Limits
+      - ECOSORT_MAX_UPLOAD_MB=${ECOSORT_MAX_UPLOAD_MB:-8}
+      - ECOSORT_MODEL_DIR=/app/ml/saved_model
+
     volumes:
       # Persist database, uploads, and model across container restarts
       - ecosort-db:/app/backend/database
@@ -26,17 +48,40 @@ services:
       - ecosort-model:/app/ml/saved_model
       # Samples are baked into the image; mount only if you want to add more
       # - ./backend/samples:/app/backend/samples:ro
+
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/health"]
       interval: 30s
-      timeout: 5s
+      timeout: 10s
       start_period: 20s
       retries: 3
+
     logging:
       driver: "json-file"
       options:
         max-size: "10m"
         max-file: "3"
+
+  # Optional: Postgres for local production-like testing
+  # Enable with: docker compose --profile with-postgres up -d
+  postgres:
+    profiles: ["with-postgres"]
+    image: postgres:16-alpine
+    container_name: ecosort-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ecosort
+      POSTGRES_USER: ecosort
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ecosort}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ecosort -d ecosort"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   # Optional: Nginx reverse proxy with TLS termination, rate limiting, compression
   # Enable by: docker compose --profile with-nginx up -d
@@ -63,3 +108,4 @@ volumes:
   ecosort-db:
   ecosort-uploads:
   ecosort-model:
+  postgres-data:

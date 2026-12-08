@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from backend.config import SAMPLE_DIR, SAMPLE_URL_PREFIX
+from backend.config import SAMPLE_DIR, get_sample_url
 
 router = APIRouter(prefix="/api", tags=["samples"])
 
@@ -43,5 +43,5 @@ def list_samples() -> dict:
     items = []
     for sample in SAMPLES:
         if (SAMPLE_DIR / sample["filename"]).is_file():
-            items.append({**sample, "image_url": f"{SAMPLE_URL_PREFIX}/{sample['filename']}"})
+            items.append({**sample, "image_url": get_sample_url(sample["filename"])})
     return {"items": items}
