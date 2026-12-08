@@ -69,25 +69,15 @@ S3_REGION = os.getenv("AWS_REGION", "us-east-1")
 S3_BUCKET = os.getenv("AWS_BUCKET")  # or S3_BUCKET
 S3_PUBLIC_URL = os.getenv("AWS_PUBLIC_URL")  # public URL for the bucket (optional)
 
-# Legacy R2 support (backward compatibility)
-R2_ACCOUNT_ID = os.getenv("R2_ACCOUNT_ID")
-R2_ACCESS_KEY_ID = os.getenv("R2_ACCESS_KEY_ID")
-R2_SECRET_ACCESS_KEY = os.getenv("R2_SECRET_ACCESS_KEY")
-R2_BUCKET = os.getenv("R2_BUCKET")
-R2_PUBLIC_URL = os.getenv("R2_PUBLIC_URL")
-
-# Prefer S3_* if set, fall back to R2_*
-USE_S3 = bool(S3_ENDPOINT and S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY and S3_BUCKET)
-USE_R2 = (not USE_S3) and bool(R2_ACCOUNT_ID and R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY and R2_BUCKET)
-
-# Unified accessors
-OBJECT_STORAGE_ENDPOINT = S3_ENDPOINT or (f"https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com" if R2_ACCOUNT_ID else None)
-OBJECT_STORAGE_ACCESS_KEY = S3_ACCESS_KEY_ID or R2_ACCESS_KEY_ID
-OBJECT_STORAGE_SECRET_KEY = S3_SECRET_ACCESS_KEY or R2_SECRET_ACCESS_KEY
-OBJECT_STORAGE_BUCKET = S3_BUCKET or R2_BUCKET
-OBJECT_STORAGE_PUBLIC_URL = S3_PUBLIC_URL or R2_PUBLIC_URL
+# Unified accessors (S3-compatible only: AWS S3, Cloudflare R2, Neon S3, MinIO, etc.)
+# Set S3_* environment variables to use object storage; leave unset for local filesystem fallback.
+OBJECT_STORAGE_ENDPOINT = S3_ENDPOINT
+OBJECT_STORAGE_ACCESS_KEY = S3_ACCESS_KEY_ID
+OBJECT_STORAGE_SECRET_KEY = S3_SECRET_ACCESS_KEY
+OBJECT_STORAGE_BUCKET = S3_BUCKET
+OBJECT_STORAGE_PUBLIC_URL = S3_PUBLIC_URL
 OBJECT_STORAGE_REGION = S3_REGION
-USE_OBJECT_STORAGE = USE_S3 or USE_R2
+USE_OBJECT_STORAGE = bool(S3_ENDPOINT and S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY and S3_BUCKET)
 
 # Local fallback directories
 UPLOAD_DIR = _env_path("ECOSORT_UPLOAD_DIR", BACKEND_DIR / "uploads")
