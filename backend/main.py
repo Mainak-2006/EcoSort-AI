@@ -42,7 +42,7 @@ SERVICE_VERSION = "1.0.0"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    db.init_db()
+    await db.init_db_async()
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
     service = ClassifierService()

@@ -64,7 +64,7 @@ def _delete_image(filename: str) -> None:
 
 
 @router.get("/history", response_model=HistoryPage)
-def read_history(
+async def read_history(
     request: Request,
     category: str | None = Query(default=None, description="Filter by category"),
     q: str | None = Query(default=None, max_length=100, description="Search item names"),
@@ -78,7 +78,7 @@ def read_history(
         )
 
     service: ClassifierService | None = getattr(request.app.state, "classifier", None)
-    rows, total = db.list_classifications(category=category, query=(q or "").strip() or None, limit=limit, offset=offset)
+    rows, total = await db.list_classifications_async(category=category, query=(q or "").strip() or None, limit=limit, offset=offset)
     return HistoryPage(
         items=[_to_item(row, service) for row in rows],
         total=total,
@@ -88,8 +88,8 @@ def read_history(
 
 
 @router.get("/history/{record_id}", response_model=HistoryItem)
-def read_one(record_id: str, request: Request) -> HistoryItem:
-    row = db.get_classification(record_id)
+async def read_one(record_id: str, request: Request) -> HistoryItem:
+    row = await db.get_classification_async(record_id)
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Classification not found.")
     service: ClassifierService | None = getattr(request.app.state, "classifier", None)
@@ -97,16 +97,16 @@ def read_one(record_id: str, request: Request) -> HistoryItem:
 
 
 @router.get("/stats")
-def read_stats() -> dict:
+async def read_stats() -> dict:
     """Real counts for the dashboard cards — never hardcoded in the UI."""
-    counts = db.count_by_category()
+    counts = await db.count_by_category_async()
     categories = {name: counts.get(name, 0) for name in CATEGORIES}
     return {"total": sum(categories.values()), "categories": categories}
 
 
 @router.delete("/history/{record_id}", response_model=DeleteResponse)
-def delete_one(record_id: str) -> DeleteResponse:
-    filename = db.delete_classification(record_id)
+async def delete_one(record_id: str) -> DeleteResponse:
+    filename = await db.delete_classification_async(record_id)
     if filename is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Classification not found.")
     _delete_image(filename)
@@ -114,8 +114,8 @@ def delete_one(record_id: str) -> DeleteResponse:
 
 
 @router.delete("/history", response_model=DeleteResponse)
-def clear_history() -> DeleteResponse:
-    filenames = db.delete_all_classifications()
+async def clear_history() -> DeleteResponse:
+    filenames = await db.delete_all_classifications_async()
     for filename in filenames:
         _delete_image(filename)
     return DeleteResponse(

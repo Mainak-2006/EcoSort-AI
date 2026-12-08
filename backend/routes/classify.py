@@ -190,7 +190,7 @@ async def classify_waste(
     top_predictions = prediction["top_predictions"]
 
     if persist:
-        db.insert_classification(
+        await db.insert_classification_async(
             {
                 "id": record_id,
                 "image_filename": stored_name,

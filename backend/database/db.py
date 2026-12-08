@@ -350,12 +350,28 @@ async def close_pg_pool() -> None:
 # ---------------------------------------------------------------------------
 # Unified interface
 # ---------------------------------------------------------------------------
+async def init_db_async() -> None:
+    """Async version for use in FastAPI lifespan."""
+    if USE_POSTGRES:
+        await _pg_init_db()
+    else:
+        _sqlite_init_db()
+
+
 def init_db() -> None:
+    """Sync version for non-async contexts (scripts, tests)."""
     if USE_POSTGRES:
         import asyncio
         asyncio.run(_pg_init_db())
     else:
         _sqlite_init_db()
+
+
+async def insert_classification_async(record: dict[str, Any]) -> None:
+    if USE_POSTGRES:
+        await _pg_insert(record)
+    else:
+        _sqlite_insert(record)
 
 
 def insert_classification(record: dict[str, Any]) -> None:
@@ -364,6 +380,17 @@ def insert_classification(record: dict[str, Any]) -> None:
         asyncio.run(_pg_insert(record))
     else:
         _sqlite_insert(record)
+
+
+async def list_classifications_async(
+    category: Optional[str] = None,
+    query: Optional[str] = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[list[dict[str, Any]], int]:
+    if USE_POSTGRES:
+        return await _pg_list(category, query, limit, offset)
+    return _sqlite_list(category, query, limit, offset)
 
 
 def list_classifications(
@@ -378,11 +405,23 @@ def list_classifications(
     return _sqlite_list(category, query, limit, offset)
 
 
+async def get_classification_async(record_id: str) -> Optional[dict[str, Any]]:
+    if USE_POSTGRES:
+        return await _pg_get(record_id)
+    return _sqlite_get(record_id)
+
+
 def get_classification(record_id: str) -> Optional[dict[str, Any]]:
     if USE_POSTGRES:
         import asyncio
         return asyncio.run(_pg_get(record_id))
     return _sqlite_get(record_id)
+
+
+async def delete_classification_async(record_id: str) -> Optional[str]:
+    if USE_POSTGRES:
+        return await _pg_delete(record_id)
+    return _sqlite_delete(record_id)
 
 
 def delete_classification(record_id: str) -> Optional[str]:
@@ -392,6 +431,12 @@ def delete_classification(record_id: str) -> Optional[str]:
     return _sqlite_delete(record_id)
 
 
+async def delete_all_classifications_async() -> list[str]:
+    if USE_POSTGRES:
+        return await _pg_delete_all()
+    return _sqlite_delete_all()
+
+
 def delete_all_classifications() -> list[str]:
     if USE_POSTGRES:
         import asyncio
@@ -399,11 +444,23 @@ def delete_all_classifications() -> list[str]:
     return _sqlite_delete_all()
 
 
+async def count_classifications_async() -> int:
+    if USE_POSTGRES:
+        return await _pg_count()
+    return _sqlite_count()
+
+
 def count_classifications() -> int:
     if USE_POSTGRES:
         import asyncio
         return asyncio.run(_pg_count())
     return _sqlite_count()
+
+
+async def count_by_category_async() -> dict[str, int]:
+    if USE_POSTGRES:
+        return await _pg_count_by_category()
+    return _sqlite_count_by_category()
 
 
 def count_by_category() -> dict[str, int]:
