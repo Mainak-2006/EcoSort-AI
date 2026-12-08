@@ -1,0 +1,65 @@
+# EcoSort AI — Docker Compose for production deployment
+# Usage: docker compose up -d --build
+
+services:
+  # Main API + frontend (serves everything on port 8000)
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ecosort-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - ECOSORT_FRONTEND_ORIGINS=http://localhost:8000,http://127.0.0.1:8000
+      # Override any of these at deploy time:
+      # - ECOSORT_MODEL_DIR=/app/ml/saved_model
+      # - ECOSORT_UPLOAD_DIR=/app/backend/uploads
+      # - ECOSORT_SAMPLE_DIR=/app/backend/samples
+      # - ECOSORT_DB_PATH=/app/backend/database/ecosort.db
+      # - ECOSORT_MAX_UPLOAD_MB=8
+    volumes:
+      # Persist database, uploads, and model across container restarts
+      - ecosort-db:/app/backend/database
+      - ecosort-uploads:/app/backend/uploads
+      - ecosort-model:/app/ml/saved_model
+      # Samples are baked into the image; mount only if you want to add more
+      # - ./backend/samples:/app/backend/samples:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Optional: Nginx reverse proxy with TLS termination, rate limiting, compression
+  # Enable by: docker compose --profile with-nginx up -d
+  nginx:
+    profiles: ["with-nginx"]
+    image: nginx:alpine
+    container_name: ecosort-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/etc/nginx/certs:ro  # Add your certs here for HTTPS
+    depends_on:
+      - api
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  ecosort-db:
+  ecosort-uploads:
+  ecosort-model:

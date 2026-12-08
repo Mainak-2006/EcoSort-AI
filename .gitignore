@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Dataset & model artifacts (large, reproducible)
+# The 24 MB checkpoint is intentionally excluded from git. Retrain with
+# `python ml/train.py`, or restore it from a release artifact / local backup.
+dataset/realwaste_raw/
+dataset/realwaste/
+ml/saved_model/
+ml/reports/*.png
+!ml/reports/confusion_matrix.png
+
+# Runtime storage
+backend/database/*.db
+backend/database/*.db-wal
+backend/database/*.db-shm
+backend/uploads/
+!backend/uploads/.gitkeep
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Tooling / OS
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example

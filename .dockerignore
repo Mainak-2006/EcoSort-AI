@@ -1,0 +1,65 @@
+# Docker ignore - speeds up builds, keeps image lean
+
+# Git & CI
+.git
+.github
+.gitignore
+
+# Python
+__pycache__
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache
+.coverage
+.tox
+.venv
+venv/
+env/
+*.egg-info
+
+# Node / Frontend
+frontend/node_modules
+frontend/dist
+frontend/.vite
+frontend/*.log
+frontend/.env*
+
+# Dataset (large, not needed in image)
+dataset/
+!dataset/README.md
+
+# Model checkpoints (large, but NEEDED in image for offline inference)
+# ml/saved_model/
+# !ml/saved_model/README.md
+
+# Reports (generated, not needed in image)
+ml/reports/*.png
+ml/reports/classification_report.txt
+
+# Runtime storage (persisted via volumes)
+backend/database/*.db
+backend/database/*.db-wal
+backend/database/*.db-shm
+backend/uploads/
+# backend/samples/  # needed in image for demo images
+
+# IDE / OS
+.vscode
+.idea
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Test artifacts
+.tmp
+tmp/
+
+# Documentation (optional - keep if you want in image)
+# *.md
+# !README.md

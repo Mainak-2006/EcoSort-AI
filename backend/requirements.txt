@@ -1,0 +1,13 @@
+# EcoSort AI — backend + ML runtime
+# Pinned to the versions this project was built and tested with (CPU-only TF).
+tensorflow-cpu==2.20.0
+fastapi==0.165.2
+uvicorn==0.56.0
+python-multipart==0.0.34
+pydantic==2.14.4
+pillow==13.0.0
+numpy==2.5.5
+scikit-learn==1.9.1
+matplotlib==3.11.2
+seaborn==0.13.2
+huggingface-hub==2.6.0
