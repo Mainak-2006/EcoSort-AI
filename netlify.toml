@@ -1,21 +1,18 @@
 [build]
-  # Netlify Python Functions — install deps, the runtime handles the rest
-  command = "python -m pip install -r requirements.txt"
+  command = "npm run build --prefix frontend"
+  publish = "frontend/dist"
 
 [build.environment]
   # Netlify dashboard → Site settings → Build & deploy environment
   # Set: DATABASE_URL, ECOSORT_FRONTEND_ORIGINS, etc.
 
-[redirects]
-  # Route /api/* to the Netlify Python function
-  # The function is automatically available at /.netlify/functions/backend
+[[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/backend/:splat"
   status = 200
   force = true
 
-  # Catch-all: fall through to index.html for Vercel frontend
-  # Netlify serves the SPA fallback; the Vercel frontend handles routing
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
