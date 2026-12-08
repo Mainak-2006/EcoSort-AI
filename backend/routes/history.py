@@ -39,6 +39,10 @@ def _model_info(row: dict, service: ClassifierService | None) -> ModelInfo:
 
 def _to_item(row: dict, service: ClassifierService | None = None) -> HistoryItem:
     label, _ = confidence_band(float(row["confidence"]))
+    # Convert datetime to ISO string for Pydantic validation
+    created_at = row["created_at"]
+    if hasattr(created_at, "isoformat"):
+        created_at = created_at.isoformat()
     return HistoryItem(
         id=row["id"],
         image_url=f"{IMAGE_URL_PREFIX}/{row['image_filename']}",
@@ -48,7 +52,7 @@ def _to_item(row: dict, service: ClassifierService | None = None) -> HistoryItem
         confidence_label=label,
         predictions=[Prediction(**item) for item in row["top_predictions"]],
         disposal=DisposalGuide(**get_recommendation(row["category"])),
-        created_at=row["created_at"],
+        created_at=created_at,
         demo_mode=row["model_mode"] != "model",
         latency_ms=row.get("latency_ms"),
         model=_model_info(row, service),
