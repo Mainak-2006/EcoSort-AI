@@ -4,12 +4,13 @@ __pycache__/
 .venv/
 venv/
 
-# Dataset & model artifacts (large, reproducible)
-# The 24 MB checkpoint is intentionally excluded from git. Retrain with
-# `python ml/train.py`, or restore it from a release artifact / local backup.
+# Dataset (large, reproducible)
 dataset/realwaste_raw/
 dataset/realwaste/
-ml/saved_model/
+
+# Model artifacts: keep committed for production deploy (Option A). Uncomment to ignore again.
+# ml/saved_model/
+# Training outputs (optional to ignore); reports PNGs ignored except confusion_matrix.png
 ml/reports/*.png
 !ml/reports/confusion_matrix.png
 

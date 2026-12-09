@@ -65,14 +65,14 @@ ENV ECOSORT_MODEL_DIR=/app/ml/saved_model \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 
-# Fly.io expects the app to listen on port 8080
+# Render/Fly/Railway typically set PORT; default to 8080 for local/Docker
 EXPOSE 8080
 
-# Health check for Fly.io (uses /api/health)
+# Health check (uses /api/health)
 HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
-    CMD curl -f http://localhost:8080/api/health || exit 1
+    CMD curl -f http://localhost:${PORT:-8080}/api/health || exit 1
 
 USER appuser
 
-# Start FastAPI on port 8080 (Fly.io default), single worker (Fly handles scaling)
-CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]
+# Use PORT if provided (Render). Default 8080.
+CMD ["sh", "-c", "uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8080} --workers 1"]

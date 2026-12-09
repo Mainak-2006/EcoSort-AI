@@ -1,0 +1,13 @@
+{
+  "categories": [
+    "Biodegradable",
+    "Recyclable",
+    "Non-Recyclable"
+  ],
+  "input_size": 224,
+  "resize_size": 256,
+  "preprocessing": "mobilenet_v2: pixel/127.5 - 1.0",
+  "architecture": "MobileNetV2 + GAP + Dense(3, softmax)",
+  "trained_at": "2026-12-08T15:46:27+00:00",
+  "demo": false
+}
