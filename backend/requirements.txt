@@ -1,6 +1,6 @@
 # EcoSort AI — backend + ML runtime
 # Pinned to the versions this project was built and tested with (CPU-only TF).
-tensorflow-cpu==2.20.0
+tensorflow-cpu==2.22.0
 fastapi==0.165.2
 uvicorn==0.56.0
 python-multipart==0.0.34
